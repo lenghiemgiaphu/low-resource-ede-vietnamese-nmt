@@ -9,11 +9,11 @@ PIISE Research Program — Board B (Research Idea) | Pho Thong Nang Khieu (PTNK)
 [![Python](https://img.shields.io/badge/Python-3.x-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Transformers](https://img.shields.io/badge/Hugging%20Face-Transformers-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/docs/transformers)
 [![Base Model](https://img.shields.io/badge/Base%20Model-NLLB--200%20distilled%20600M-0467DF?style=flat-square)](https://huggingface.co/facebook/nllb-200-distilled-600M)
-[![SacreBLEU](https://img.shields.io/badge/SacreBLEU%20%28in--sample%2C%2015%20sentences%29-12.46-16A34A?style=flat-square)](#34-evaluation)
-[![Val Loss](https://img.shields.io/badge/Validation%20Loss-4.709%20%E2%86%92%202.888-2563EB?style=flat-square)](#4-key-results--benchmarks)
-[![Status](https://img.shields.io/badge/Status-Proof%20of%20Concept-F59E0B?style=flat-square)](#7-scope-limitations--caveats)
+[![SacreBLEU (v0 PoC)](https://img.shields.io/badge/SacreBLEU%20%28v0%20in--sample%2C%2015%20sents%29-12.46-16A34A?style=flat-square)](#4-key-results--benchmarks)
+[![Val Loss (v0 PoC)](https://img.shields.io/badge/Validation%20Loss%20%28v0%29-4.709%20%E2%86%92%202.888-2563EB?style=flat-square)](#42-v0-loss-trajectory)
+[![Status](https://img.shields.io/badge/Status-v0%20PoC%20%7C%20v1%20Rigorous%20Pipeline-F59E0B?style=flat-square)](#7-scope-limitations--caveats)
 
-[📄 Research Proposal (VI)](./docs/Research_Proposal.pdf) • [🖼️ Poster (VI)](./docs/Research_Poster.pdf) • [📈 Loss Curves](./results/training_validation_loss_curve.png)
+[📄 Research Proposal (VI)](./docs/Research_Proposal.pdf) • [🖼️ Poster (VI)](./docs/Research_Poster.pdf) • [📈 v0 Loss Curves](./results/training_validation_loss_curve.png) • [🔍 Legacy Corpus Audit](./results/legacy_audit.json)
 
 </div>
 
@@ -21,61 +21,60 @@ PIISE Research Program — Board B (Research Idea) | Pho Thong Nang Khieu (PTNK)
 
 ## 1. Overview
 
-Ede is an Austronesian (Chamic) language spoken by roughly 400,000 people in the Central Highlands of Vietnam (2019 Census). It has almost no parallel text, no official language code in NLLB-200, and no commercial machine-translation support. This repository documents a **proof-of-concept text-to-text pipeline** that asks one question: *how far can a small, automatically built Ede–Vietnamese corpus take a pretrained multilingual model on commodity (free-tier) hardware?*
+Ede (Rade) is an Austronesian (Chamic) language spoken by roughly 400,000 people in the Central Highlands of Vietnam (2019 Census). It has almost no parallel text, no official language token in NLLB-200, and no commercial machine translation support. This repository documents both our **v0 Proof-of-Concept (PoC)**—built for the PIISE 2026 Research Program—and the **v1 refactored research pipeline** designed to eliminate data leakage, replace LLM-generated silver references with aligned bilingual news articles, and evaluate proxy language codes rigorously.
 
-**Contributions**
+**Key Contributions**
 
-1. **Closed-loop data pipeline:** scraping of public Ede-language news → Unicode NFC normalization → LLM-assisted Ede–Vietnamese pairing → bidirectional augmentation (**408 pairs → 816 training samples**; corpus composition in §3.1).
-2. **Proxy-language fine-tuning:** Ede has no NLLB language token, so Indonesian (`ind_Latn`) is used as the source-side proxy and Vietnamese (`vie_Latn`) as the target, fine-tuning `facebook/nllb-200-distilled-600M`.
-3. **Memory-bounded training recipe:** batch size 1 × gradient accumulation 8 with fp16 trains the 600M-parameter model on a single Colab T4 (16 GB) without out-of-memory errors.
-4. **Quantified result:** validation loss falls from 4.709 to 2.888 over 328 optimizer steps; SacreBLEU is **12.46 / 100**, measured on the first 15 corpus sentences, which were **not held out** from training (§3.4). Neither figure is a clean held-out estimate (§7), and qualitative analysis shows the model is **not yet reliable at sentence level** (§4.3).
+1. **End-to-End Data & Alignment Pipeline:**
+   * **v0 (PoC):** Scraped 281 raw Ede sentences from VOV4, normalized to Unicode NFC, paired via Gemini 1.5 Flash into 408 Ede–Vietnamese entries, and bidirectionally augmented into **816 training samples** ([`legacy/`](./legacy/)).
+   * **v1 (Refactored):** Added a polite, article-grouped web scraper ([`src/scraper.py`](./src/scraper.py)), a Gale–Church + proper-noun/number anchor dynamic programming aligner ([`src/align_sentences.py`](./src/align_sentences.py)) to harvest real human-translated news pairs, and a leakage-free group-splitting pipeline ([`src/make_splits.py`](./src/make_splits.py)).
+2. **Proxy-Language Transfer Learning & Tag Verification:** Since Ede lacks a native NLLB token, Indonesian (`ind_Latn`, a related Latin-script Austronesian language) serves as the source proxy alongside Vietnamese (`vie_Latn`) when fine-tuning `facebook/nllb-200-distilled-600M`. In v1, [`src/check_lang_tags.py`](./src/check_lang_tags.py) explicitly verifies target language token attachment (`tgt_lang`) and [`src/run_ablation.py`](./src/run_ablation.py) benchmarks proxy codes across multiple seeds.
+3. **Memory-Bounded Training Recipe:** Per-device batch size 1 with 8 gradient accumulation steps (`fp16`, gradient checkpointing, max length 128–256) fine-tunes the 600M-parameter encoder–decoder on a single Google Colab T4 GPU (16 GB VRAM).
+4. **Transparent Auditing & Bootstrap Evaluation:** In v0, validation loss dropped from `4.709` to `2.888` over 328 steps and in-sample SacreBLEU reached **12.46 / 100** on the first 15 corpus sentences. Automated auditing ([`src/prepare_legacy.py`](./src/prepare_legacy.py)) uncovered critical methodological flaws in v0 (sample-level leakage, target-tag misconfiguration, and unverified dictionary rows), motivating the v1 evaluation harness ([`src/eval_mt.py`](./src/eval_mt.py)) with SacreBLEU + chrF++ and 95% bootstrap confidence intervals.
 
-> **Scope.** The proposal describes a multimodal system (Text-to-Text + Text-to-Speech). Only the text-to-text component and a Gradio demo are implemented here; VITS-based speech synthesis is **planned, not built** (see Roadmap in §7).
+> **Scope.** While the PIISE proposal outlines a multimodal system (Text-to-Text + VITS Text-to-Speech), this repository implements the **Text-to-Text NMT pipeline and Gradio interface**. VITS speech synthesis remains planned for Phase 3 (§7).
 
 ---
 
 ## 2. System Architecture
 
 ```text
-   VOV4 Ede-language news pages (public)
+   VOV4 Ede & Vietnamese News Articles (public)
                   |
                   v
 +-----------------------------------+
-| 1. Web scraping                   |  requests + BeautifulSoup4
-|    22 curated article URLs        |  <p> text split into sentences,
-|                                   |  short / boilerplate lines dropped
+| 1. Polite Web Scraping            |  src/scraper.py (robots.txt, rate-limited)
+|    URL lists -> per-article sents |  get_text(" ") prevents word-joining bugs
 +-----------------+-----------------+
-                  | raw Ede text: 281 sentences (CSV, utf-8-sig)
+                  | article_id, url, sent_idx, text (NFC)
                   v
 +-----------------------------------+
-| 2. Cleaning & normalization       |  Unicode NFC, HTML / regex cleanup,
-|                                   |  punctuation-based sentence split
+| 2. Sentence Alignment / Audit     |  v1: src/align_sentences.py (Gale-Church + anchors)
+|    & Legacy Corpus Diagnostics    |  v0: src/prepare_legacy.py -> results/legacy_audit.json
 +-----------------+-----------------+
+                  | verified parallel pairs (text_ede, text_vi, doc_id)
                   v
 +-----------------------------------+
-| 3. Pairing / labeling             |  Gemini 1.5 Flash, structured JSON
-|    + manual cross-check           |  output -> Ede-Vietnamese CSV
+| 3. Leakage-Free Group Splitting   |  src/make_splits.py (grouped by doc_id)
+|    Deduplication & Length Filter  |  -> data/splits/{train,dev,test}.csv
 +-----------------+-----------------+
-                  | 408 Ede-Vietnamese pairs
+                  | train / dev / test (single direction stored)
                   v
 +-----------------------------------+
-| 4. Bidirectional augmentation     |  swap source <-> target
-|                                   |  -> 816 training samples
+| 4. Bidirectional Fine-Tuning      |  src/train.py + configs/*.yaml
+|    NLLB-200-distilled-600M (fp16) |  src/check_lang_tags.py verifies tgt_lang
 +-----------------+-----------------+
-                  v
-+-----------------------------------+
-| 5. Fine-tune NLLB-200 (600M)      |  src = ind_Latn (Ede proxy)
-|    AdamW, fp16, grad. accum. = 8  |  tgt = vie_Latn, Colab T4 16 GB
-+-----------------+-----------------+
+                  | best checkpoint + log_history.json
                   v
 +-----------------------------------+      +--------------------------------+
-| 6. Evaluation                     |      | 7. Gradio web demo             |
-|    loss curves, SacreBLEU         |----->|    interactive translation     |
+| 5. Evaluation & Proxy Ablation    |      | 6. Interactive Web Demo        |
+|    src/eval_mt.py (BLEU, chrF++,  |----->|    Gradio bidirectional UI     |
+|    95% bootstrap CI) & curves     |      |    (legacy notebook / script)  |
 +-----------------------------------+      +----------------+---------------+
                                                             .
-                                                            v   (planned)
+                                                            v   (planned, Phase 3)
                                            +--------------------------------+
-                                           | 8. VITS text-to-speech (.wav)  |
+                                           | 7. VITS Text-to-Speech (.wav)  |
                                            +--------------------------------+
 ```
 
@@ -83,79 +82,71 @@ Ede is an Austronesian (Chamic) language spoken by roughly 400,000 people in the
 
 ## 3. Methodology
 
-### 3.1 Data Collection & Preprocessing
+### 3.1 Data Collection, Auditing & Alignment
 
-| Step | Implementation |
+| Stage | Implementation & Findings |
 | :--- | :--- |
-| **Source** | Ede-language service of VOV4 (`vov4.vov.vn/ede`). The Ede page of Báo Đắk Lắk (`baodaklak.vn/tieng-e-de`) is identified as an additional source for Stage 2. |
-| **Scraping** | [`src/data_scraper.py`](./src/data_scraper.py) uses `requests` + `BeautifulSoup4` over a **curated list of 22 VOV4 article URLs**. Paragraph text is split into sentences on `.`, `!` and `?`; sentences of 30 characters or fewer and site-licence boilerplate are dropped. The run yields **281 raw Ede sentences** ([`data/raw/`](./data/raw/ede_raw_from_scraper.csv)). |
-| **Normalization** | `unicodedata.normalize('NFC', text)` to unify composed and decomposed forms of Ede-specific characters (ê, ô, ơ, ư, ƀ, č, đ, ñ, ğ). All released CSV files are NFC-normalized (checked: 0 non-NFC rows). |
-| **Pairing** | Gemini 1.5 Flash (`gemini-1.5-flash`) with structured-JSON output produces aligned Ede–Vietnamese pairs, written to CSV with `utf-8-sig`. The team read the exported pairs for meaning and font errors. |
-| **Corpus composition** | [`data/processed/`](./data/processed/ede_vi_parallel_corpus.csv) holds **408 pairs**: IDs 001–281 are the scraped sentences (median 31 Ede words); IDs 282–408 are **127 additional entries**, of which 98 have five words or fewer (mostly single words and short phrases with dictionary-style Vietnamese glosses) and 29 are longer sentences. |
-| **Augmentation** | Each pair is used in both directions (Ede → Vietnamese and Vietnamese → Ede): 408 pairs → **816 samples**. |
+| **v0 Scraper** | [`src/data_scraper.py`](./src/data_scraper.py) fetched 22 curated VOV4 Ede URLs (`vov4.vov.vn/ede`), splitting `<p>` tags into sentences (>30 chars) and yielding **281 raw sentences** (`data/raw/ede_raw_from_scraper.csv`). |
+| **v0 Corpus & Audit** | Gemini 1.5 Flash generated structured JSON Vietnamese translations for the 281 scraped sentences plus 127 additional entries (**408 rows total**, `10,142` Ede tokens, `1,043` unique types). Running [`src/prepare_legacy.py`](./src/prepare_legacy.py) produced [`results/legacy_audit.json`](./results/legacy_audit.json), revealing: **(a)** 98 of the 127 unverified rows are $\le 5$ words (dictionary-style glosses rather than full sentences); **(b)** 11 duplicate Ede strings had conflicting Vietnamese translations; and **(c)** `get_text(strip=True)` caused minor word-merging artifacts (e.g., `lehanăn` $\rightarrow$ `leh anăn`), now auto-cleaned via `fix_known_artifacts`. |
+| **v1 Polite Scraper** | [`src/scraper.py`](./src/scraper.py) replaces the v0 scraper. It enforces `robots.txt`, configurable request delays, explicit research `User-Agent` headers, `get_text(" ", strip=True)` to preserve inline tag spacing, and exports `article_id, url, sent_idx, text, fetched_at`. |
+| **v1 Sentence Aligner** | [`src/align_sentences.py`](./src/align_sentences.py) aligns parallel Ede and Vietnamese VOV4 articles (`data/sources/url_pairs.csv`) using Gale–Church character-length dynamic programming (`1-1`, `1-0`, `0-1`, `2-1`, `1-2`, `2-2` beads) boosted by shared **anchors** (numbers and accent-stripped proper nouns). High-cost beads (`cost > 4.0`) are flagged with `needs_review=True` for human verification. |
+| **Unicode Normalization** | All scripts apply `unicodedata.normalize("NFC", text)` to standardize Ede diacritics and special characters (`ê`, `ô`, `ơ`, `ư`, `ƀ`, `č`, `đ`, `ñ`, `ğ`). |
 
-### 3.2 Proxy Language Code
+### 3.2 Group-Based Data Splitting (Anti-Leakage Protocol)
 
-NLLB-200 covers 200 languages but has no token for Ede. A zero-shot probe on a CPU run confirmed two things: the tokenizer splits Ede text without font or character errors, but the untuned model essentially **copies** its input (`Klei čih pioh hriăm ti hră` became `Clei čih pioh hriăm ti hră`, a change of the first letter only). The fine-tuning setup therefore sets:
+To fix the sample-level leakage present in v0, [`src/make_splits.py`](./src/make_splits.py) enforces four strict rules when generating `data/splits/{train,dev,test}.csv`:
 
-- `src_lang = "ind_Latn"` — Indonesian, a Latin-script Austronesian language, used as a stand-in so that the model can learn a new vocabulary under an existing language embedding;
-- `tgt_lang = "vie_Latn"` — Vietnamese.
+1. **Document-level grouping:** Sentences sharing a `doc_id` (or contiguous 13-sentence article blocks for legacy data) never cross split boundaries.
+2. **Quality gating for evaluation:** Only verified scraped sentences (`source == "scraped_vov4"`) with $\ge 6$ Ede words are eligible for `dev` and `test`.
+3. **Single-direction storage:** Each pair is stored once; bidirectional swapping (`ede2vi` and `vi2ede`) occurs dynamically inside the training loop so a pair never appears in `train` in one direction and `dev`/`test` in the reverse direction.
+4. **Exact deduplication:** Duplicate Ede keys are dropped prior to splitting, and any training sentence overlapping with `dev`/`test` keys is purged.
 
-No controlled comparison against other proxy codes was run (see §7).
+### 3.3 Proxy Language Code & Tokenizer Tag Fix
 
-### 3.3 Fine-Tuning Configuration
+NLLB-200 supports 200 languages but has no token for Ede. A zero-shot CPU probe confirmed that NLLB's SentencePiece tokenizer segments Ede characters without `<unk>` corruption, though the untuned model copies its input nearly verbatim (`Klei čih pioh hriăm ti hră` $\rightarrow$ `Clei čih pioh hriăm ti hră`). We assign Indonesian (`ind_Latn`, a Latin-script Austronesian relative) as the Ede proxy and `vie_Latn` as Vietnamese.
 
-| Parameter | Value |
-| :--- | :--- |
-| Base model | `facebook/nllb-200-distilled-600M` (≈600M parameters, encoder–decoder Transformer) |
-| Language codes | `ind_Latn` (Ede proxy) → `vie_Latn` |
-| Optimizer | AdamW, learning rate $5 \times 10^{-5}$, weight decay $0.01$ |
-| Precision | fp16 |
-| Per-device batch size | 1 |
-| Gradient accumulation | 8 steps (effective batch size 8) |
-| Memory settings | Gradient checkpointing; maximum sequence length 128 tokens |
-| Data split | The 816 samples are shuffled (seed 42) and split 80/20 at the sample level: 652 train / 164 evaluation |
-| Training length | 4 epochs = 328 optimizer steps (82 per epoch) |
-| Logging / evaluation interval | every 10 steps |
-| Hardware | Google Colab, NVIDIA T4 (16 GB VRAM) |
+* **Critical Tag Fix (`src/check_lang_tags.py`):** In the legacy v0 notebook, only `tokenizer.src_lang` was updated per direction while `tgt_lang` remained unset, causing target labels to carry the source language prefix during bidirectional training. The v1 pipeline explicitly initializes both `src_lang` and `tgt_lang` and forces `forced_bos_token_id` to the true target language token during generation.
+* **Proxy Ablation (`src/run_ablation.py`):** Evaluates candidate proxy codes (`configs/ablation_proxy.yaml`) across multiple random seeds on `dev.csv` before touching `test.csv`.
 
-Training minimizes the token-level cross-entropy
+### 3.4 Training Configuration
 
-$$
-\mathcal{L}(\theta) = -\frac{1}{T}\sum_{t=1}^{T}\log p_{\theta}\left(y_t \mid y_{\lt t}, x\right)
-$$
+| Hyperparameter | v0 PoC (Legacy Notebook) | v1 Pipeline (`configs/*.yaml`) |
+| :--- | :--- | :--- |
+| Base model | `facebook/nllb-200-distilled-600M` | `facebook/nllb-200-distilled-600M` |
+| Language codes | `ind_Latn` $\leftrightarrow$ `vie_Latn` | `ind_Latn` (and ablation proxies) $\leftrightarrow$ `vie_Latn` |
+| Optimizer & LR | AdamW, $\text{lr} = 5 \times 10^{-5}$, weight decay $0.01$ | AdamW, configurable via `configs/` |
+| Precision & Memory | `fp16`, gradient checkpointing, `max_length = 128` | `fp16`, gradient checkpointing, `max_length = 256` |
+| Effective batch size | $1 \times 8\text{ grad accum} = 8$ | Configured per GPU budget (effective batch $\ge 8$) |
+| Data split | 816 bidirectional samples, random 80/20 split (652 / 164) | Group-split by `doc_id` (`train` / `dev` / `test`) |
+| Hardware | Google Colab, NVIDIA T4 (16 GB VRAM) | Google Colab T4 / local CUDA GPU ($\ge 16$ GB VRAM) |
 
-and gradient accumulation gives an effective batch size $B_{\text{eff}} = 1 \times 8 = 8$ while keeping peak GPU memory at the batch-size-1 level.
+Training minimizes token-level cross-entropy loss:
 
-> **Leakage note.** The two directions of a pair are separate samples and the split ignores pair identity. For most evaluation samples the reversed version of the same pair is therefore in the training set, so the reported validation loss is optimistic and is not a strictly held-out measure (§7).
+$$\mathcal{L}(\theta) = -\frac{1}{T}\sum_{t=1}^{T}\log p_{\theta}\left(y_t \mid y_{<t}, x\right)$$
 
-### 3.4 Evaluation
+### 3.5 Evaluation Metrics
 
-Translation quality is measured with SacreBLEU (`evaluate.load("sacrebleu")`):
+[`src/eval_mt.py`](./src/eval_mt.py) evaluates models in both `ede2vi` and `vi2ede` directions using corpus **SacreBLEU** and **chrF++** (`CHRF(word_order=2)`), reporting **95% confidence intervals** via 1,000-resample paired bootstrap (`--bootstrap 1000`), alongside a deterministic `copy` baseline and untuned `zero-shot` NLLB-200 baseline.
 
 $$\text{BLEU} = BP \cdot \exp\left(\sum_{n=1}^{N} w_n \ln p_n\right), \qquad BP = \begin{cases} 1, & c > r \\ e^{1 - r/c}, & c \le r \end{cases}$$
-
-where $p_n$ is the modified $n$-gram precision, $c$ the candidate length and $r$ the reference length. Training dynamics are tracked through training and validation loss logged every 10 steps.
-
-**Protocol actually used (final cell of the notebook).** The first 15 rows of `ede_vi_parallel_corpus.csv` (IDs 001–015, Ede → Vietnamese only) are translated with `model.generate(max_length=128)` and compared with one reference each. These rows were not excluded from fine-tuning, and the random 80/20 split means most of them were probably in the training portion. The score therefore measures fit to seen data, not generalization.
 
 ---
 
 ## 4. Key Results & Benchmarks
 
-### 4.1 Training Runs
+### 4.1 Historical v0 Training Runs
 
-| Run | Training data | Epochs / steps | Validation loss | SacreBLEU |
+| Run | Training Data | Epochs / Steps | Validation Loss | SacreBLEU |
 | :--- | :--- | :---: | :--- | :---: |
-| Zero-shot (untuned) | — | — | — | not quantified; output ≈ copy of input |
-| **Stage 1 — pilot** | 30 sentences | 10 epochs | 3.883 (epoch 1) → min 3.704 (epoch 3) → 3.843 (epoch 10) | 9.39 *(logged 4 Oct 2026)* |
-| **Stage 2 — scaled** | 408 pairs → 816 samples | 4 epochs / 328 steps | **4.709 (step 10) → 2.888 (step 328)** | **12.46** *(15 corpus sentences, not held out)* |
+| Zero-shot (untuned) | — | — | — | Not quantified (copies input) |
+| **Stage 1 — Pilot (v0)** | 30 sentences | 10 epochs | `3.883` (ep 1) $\rightarrow$ min `3.704` (ep 3) $\rightarrow$ `3.843` (ep 10) | `9.39` *(logged 4 Oct 2026)* |
+| **Stage 2 — Scaled (v0)** | 408 pairs $\rightarrow$ 816 samples | 4 epochs / 328 steps | **`4.709` (step 10) $\rightarrow$ `2.888` (step 328)** | **`12.46`** *(first 15 corpus sents, in-sample)* |
 
-The pilot's training loss fell from 4.03 to 1.86 while validation loss stopped improving after epoch 3 and drifted upward — mild overfitting on a 30-sentence set, which motivated the data pipeline. The proposal's success criterion (BLEU > 12/100) is met by a narrow margin, but only on sentences that were available during training, so it does not show that the model generalizes.
+> **Methodological Caveat on v0 Scores:** The Stage 2 SacreBLEU score of `12.46` was evaluated on IDs 001–015 of `ede_vi_parallel_corpus.csv`, which were not held out from the random 80/20 sample split. Thus, `12.46` reflects in-sample fit rather than true out-of-sample generalization. Clean held-out benchmarks on `data/splits/test.csv` are tracked in `results/` via `src/eval_mt.py`.
 
-### 4.2 Loss Trajectory (Stage 2)
+### 4.2 v0 Loss Trajectory (Stage 2)
 
-| Step | Training loss (as logged) | Training loss ÷ 8 *(derived)* | Validation loss |
+| Step | Training Loss (as logged) | Training Loss $\div 8$ *(derived)* | Validation Loss |
 | :---: | :---: | :---: | :---: |
 | 10 | 46.81 | 5.85 | 4.709 |
 | 50 | 30.59 | 3.82 | 3.570 |
@@ -166,16 +157,16 @@ The pilot's training loss fell from 4.03 to 1.86 while validation loss stopped i
 | 300 | 21.56 | 2.69 | 2.893 |
 | 328 | 21.09 | 2.64 | 2.888 |
 
-**Reading the table.** The logged training loss is roughly eight times larger than the validation loss. This ratio equals `gradient_accumulation_steps`, which suggests the trainer reports the loss summed over the 8 accumulation micro-steps; the ÷ 8 column is a derived, comparable-scale view and is **not** a separately logged quantity. Validation loss decreases monotonically and flattens around 2.89 after step ≈ 250. The raw loss figure in [`results/`](./results/training_validation_loss_curve.png) plots the as-logged values, so its training and validation curves should not be read as being on the same scale. Validation loss is also not strictly held-out (leakage note in §3.3).
+**Scale Note:** In the legacy Hugging Face Trainer run, logged training loss was accumulated across the 8 gradient accumulation micro-steps (`~8x` validation loss). The derived `÷ 8` column normalizes the scale for comparison. [`src/plot_curves.py`](./src/plot_curves.py) fixes this in v1 by plotting unscaled per-epoch `loss` and `eval_loss` directly from `log_history.json`.
 
-### 4.3 Qualitative Analysis (Ede → Vietnamese, Stage 2 model)
+### 4.3 Qualitative Analysis (v0 Stage 2 Model, Ede $\rightarrow$ Vietnamese)
 
-| Ede source | Model output | Human reference |
+| Ede Source | v0 Model Output | Human Reference |
 | :--- | :--- | :--- |
 | *Mâo dŭm mnuih ƀuôn sang amâo thâo dlăng, thâo čih klei yuăn.* | Trong đó, các nhà đầu tư đã xác định cách xử lý các vấn đề, giải quyết các vấn đề. | Một số người dân không biết lái xe, cũng không biết các quy tắc giao thông. |
 | *Ară anei hlăm wăl anôk mnia mblei snăn hbâo pruê snăn djăp anôk, djăp mta* | Các cơ sở đã xác định cách thức sử dụng thuốc theo quy định của cơ sở và cơ sở. | Hiện nay trên thị trường, phân bón được bày bán ở khắp nơi với đủ mọi chủng loại. |
 
-Both source sentences come from the corpus itself (IDs 062 and 388) and may have been seen during training; even so, the outputs are fluent Vietnamese but **semantically unfaithful**, with repeated phrases ("các vấn đề … các vấn đề", "của cơ sở và cơ sở"). Informal inspection through the web demo showed that some domain keywords (e.g. *sầu riêng*, *cà phê*, *cây trồng*) are captured, while sentence-level structure is not. A BLEU of 12.46 should therefore be read as evidence of partial lexical learning, not of usable translation quality.
+While the v0 model produces fluent Vietnamese syntax and captures isolated agricultural keywords (e.g., *sầu riêng*, *cà phê*, *cây trồng*), sentence-level semantic adequacy remains low with neural repetition loops (*"các vấn đề… các vấn đề"*), motivating the v1 alignment and tag-verification upgrades.
 
 ---
 
@@ -187,30 +178,45 @@ PIISE_Ede_Vietnamese_Multimodal_NMT/
 ├── LICENSE
 ├── requirements.txt
 ├── .gitignore
+├── configs/                                    # Training & proxy ablation YAML configs
+│   └── ablation_proxy.yaml
 ├── data/
 │   ├── raw/
-│   │   └── ede_raw_from_scraper.csv            # 281 scraped Ede sentences (VOV4)
-│   └── processed/
-│       └── ede_vi_parallel_corpus.csv          # 408 Ede–Vietnamese pairs (id, text_ede, text_vi)
+│   │   └── ede_raw_from_scraper.csv            # 281 scraped Ede sentences (v0)
+│   ├── processed/
+│   │   └── ede_vi_parallel_corpus.csv          # 408 Ede–Vietnamese pairs (v0)
+│   ├── legacy/                                 # Archived v0 dataset inputs
+│   ├── sources/                                # URL lists & bilingual article URL pairs
+│   ├── aligned/                                # Audited v0 & Gale-Church aligned v1 CSVs
+│   └── splits/                                 # Leakage-free train/dev/test splits
 ├── src/
-│   ├── data_scraper.py                         # VOV4 scraper (22 curated URLs)
-│   └── plot_training_curves.py                 # Training / validation loss plot
-├── notebooks/
-│   └── nllb200_ede_vi_finetune.ipynb           # Colab: fine-tuning, BLEU, Gradio demo
+│   ├── scraper.py                              # v1 polite, article-grouped web scraper
+│   ├── align_sentences.py                      # Gale-Church + anchor sentence aligner
+│   ├── prepare_legacy.py                       # Audits & annotates legacy 408-row corpus
+│   ├── make_splits.py                          # Document-grouped anti-leakage splitter
+│   ├── check_lang_tags.py                      # Verifies NLLB src_lang/tgt_lang tokens
+│   ├── eval_mt.py                              # SacreBLEU + chrF++ with 95% bootstrap CI
+│   ├── run_ablation.py                         # Multi-seed proxy language ablation runner
+│   ├── plot_curves.py                          # v1 loss plotter from log_history.json
+│   ├── data_scraper.py                         # v0 VOV4 scraper (22 curated URLs)
+│   └── plot_training_curves.py                 # v0 static step-level loss plotter
+├── legacy/
+│   └── nllb200_ede_vi_finetune.ipynb           # Archived v0 Colab fine-tuning & Gradio notebook
 ├── results/
-│   └── training_validation_loss_curve.png      # Loss curves (as-logged values)
+│   ├── legacy_audit.json                       # Automated quality report on v0 corpus
+│   └── training_validation_loss_curve.png      # v0 training/validation loss curves
 └── docs/
     ├── Research_Proposal.pdf                   # PIISE research proposal (Vietnamese)
-    └── Research_Poster.pdf                     # PIISE poster (Vietnamese)
+    └── Research_Poster.pdf                     # PIISE research poster (Vietnamese)
 ```
 
-Fine-tuned weights are **not** stored in this repository (a 600M-parameter checkpoint exceeds GitHub's file-size limit); regenerate them with the notebook as described below.
+*Model checkpoints (`runs/`) are excluded via `.gitignore` due to GitHub file-size limits (~2.4 GB per 600M checkpoint).*
 
 ---
 
 ## 6. Installation & Reproducibility
 
-### 6.1 Environment
+### 6.1 Environment Setup
 
 ```bash
 git clone https://github.com/lenghiemgiaphu/PIISE_Ede_Vietnamese_Multimodal_NMT.git
@@ -218,74 +224,101 @@ cd PIISE_Ede_Vietnamese_Multimodal_NMT
 pip install -r requirements.txt
 ```
 
-Fine-tuning was run on a Google Colab **T4 GPU (16 GB)**. A local GPU with at least 16 GB of VRAM should behave similarly; CPU-only runs are suitable for tokenizer checks, not for training.
+Training and GPU inference require a CUDA GPU with at least **16 GB VRAM** (e.g., Google Colab T4). CPU environments can run data preparation, sentence alignment, language-tag checks, and `copy` baseline evaluations.
 
-### 6.2 Reproducing the Pipeline
+### 6.2 Running the v1 Research Pipeline
 
-1. **Collect raw Ede text** (optional — the scraped CSV is already provided in `data/raw/`). Run from the repository root:
-
+1. **Audit Legacy Data & Generate Leakage-Free Splits:**
    ```bash
-   python src/data_scraper.py
+   python src/prepare_legacy.py
+   python src/make_splits.py --input data/aligned/legacy_v0_annotated.csv
+   ```
+   Outputs `results/legacy_audit.json` and `data/splits/{train,dev,test}.csv` along with `split_report.json`.
+
+2. **Scrape & Align New Bilingual VOV4 Articles (Optional Expansion):**
+   ```bash
+   python src/scraper.py --urls data/sources/ede_urls_v0.txt --out data/raw/ede_sentences.csv --contact your@email.com
+   python src/align_sentences.py --ede data/raw/ede_sentences.csv --vi data/raw/vi_sentences.csv --pairs data/sources/url_pairs.csv --out data/aligned/aligned_v1.csv
+   ```
+   Manually inspect rows flagged with `needs_review == True` before merging into splits.
+
+3. **Verify NLLB Language Tag Behavior:**
+   ```bash
+   python src/check_lang_tags.py
    ```
 
-   This rewrites `data/raw/ede_raw_from_scraper.csv` from the 22 article URLs listed in the script. Web pages can change or disappear, so a fresh run may not return exactly the same sentences.
-
-2. **Ede–Vietnamese pairs.** Pair labeling was done with the Gemini API and cross-checked by the team (§3.1). The labeling prompt and script are not part of `src/`; the resulting corpus is provided in `data/processed/`, so all downstream steps can be reproduced without repeating this step. Outputs of hosted LLM APIs change over time, so re-labeling would not reproduce the exact pairs.
-
-3. **Fine-tune and evaluate.** Open `notebooks/nllb200_ede_vi_finetune.ipynb` in Google Colab, select a **T4 GPU** runtime and run the cells in order: dependency installs, the zero-shot probe, the corpus upload (upload `data/processed/ede_vi_parallel_corpus.csv`; the cell renames it to `du_lieu_song_ngu.csv`), fine-tuning (§3.3, validation loss every 10 steps), the Gradio demo (a temporary public link), and the BLEU cell. The fine-tuned model is saved to `./nllb_2_chieu_hoan_chinh`; the demo and BLEU cells load it from `/content/drive/MyDrive/nllb_ede2vi_hoan_chinh`, so copy it to Google Drive first or edit `model_path`. The notebook installs `google-genai`, but the labeling code itself is not included.
-
-4. **Plot the loss curves** (run from the repository root; the figure is saved to `results/`):
-
+4. **Evaluate Baselines & Fine-Tuned Checkpoints (Dev Set First):**
    ```bash
-   python src/plot_training_curves.py
+   # Deterministic copy baseline (CPU)
+   python src/eval_mt.py --baseline copy --data data/splits/dev.csv --direction ede2vi --out results/copy_dev_ede2vi
+
+   # Zero-shot NLLB-200 baseline
+   python src/eval_mt.py --model facebook/nllb-200-distilled-600M --data data/splits/dev.csv --direction ede2vi --ede-code ind_Latn --out results/zeroshot_dev_ede2vi
+
+   # Fine-tuned checkpoint
+   python src/eval_mt.py --model runs/ind_s1/best --data data/splits/dev.csv --direction ede2vi --out results/ind_s1_dev_ede2vi
+   ```
+   *(Discipline rule: use `data/splits/dev.csv` during hyperparameter tuning and proxy selection; evaluate `data/splits/test.csv` once on the final model.)*
+
+5. **Run Multi-Seed Proxy Ablation & Plot Training Curves:**
+   ```bash
+   python src/run_ablation.py --config configs/ablation_proxy.yaml
+   python src/plot_curves.py --run runs/ind_s1 --out results/ind_s1_loss.png
    ```
 
-### 6.3 Data Notice
+### 6.3 Reproducing the Archived v0 Notebook
 
-The Ede text originates from publicly accessible VOV4 articles and is used strictly for **non-commercial research**; all rights to the original articles remain with the publisher. The Vietnamese side was produced with LLM assistance (§8) and is not an official translation. The MIT License in this repository covers the **source code only**; it does not grant rights to the article text, the corpus, or the documents in `docs/`.
+To reproduce the original PIISE submission artifacts, open `legacy/nllb200_ede_vi_finetune.ipynb` in Google Colab (T4 GPU runtime), upload `data/processed/ede_vi_parallel_corpus.csv`, and run the cells sequentially. To regenerate the v0 static curve:
+
+```bash
+python src/plot_training_curves.py
+```
+
+### 6.4 Data & Copyright Notice
+
+Ede and Vietnamese news texts originate from publicly accessible VOV4 broadcasts and are used strictly for **non-commercial academic research**; all rights remain with the original publisher. The MIT License applies exclusively to the **source code** in this repository.
 
 ---
 
-## 7. Scope, Limitations & Caveats
+## 7. Scope, Limitations & Roadmap
 
-1. **Corpus size, composition and domain.** 408 pairs, mostly from a single news outlet (economic, agricultural and social topics, written register). About a third (127 pairs) are short entries rather than full sentences (§3.1), so "408 pairs" should not be read as 408 news sentences. Results say nothing about conversational Ede or other orthographic conventions.
-2. **Silver-standard references.** The Vietnamese side was produced with Gemini assistance and cross-checked by the team. No validation by native Ede speakers or professional translators is documented, so BLEU measures agreement with these labels rather than with expert translations.
-3. **Evaluation is not held-out.** The single BLEU score (12.46) was computed on the first 15 corpus sentences (Ede → Vietnamese), which were not excluded from training (§3.4). There is no confidence interval, no repeated seeds and no Vietnamese → Ede evaluation. Validation loss uses a sample-level 80/20 split of the bidirectionally augmented data, so the reverse direction of most evaluation pairs was seen in training (§3.3). No numeric zero-shot BLEU was recorded, so the improvement over the base model is supported qualitatively (the untuned model copies its input), not quantitatively. Both numbers overstate generalization; a pair-level split and a fresh test set are the first task of Phase 2.
-4. **Poor sentence-level fidelity.** Outputs are fluent but often wrong and repetitive (§4.3).
-5. **Loss-scale artifact.** The logged training loss is not on the same scale as the validation loss (§4.2). Claims about the train/validation gap must use the normalized column, and the plot in `results/` should be regenerated with normalized values for any future report.
-6. **Proxy-code assumption.** Using `ind_Latn` for Ede rests on typological plausibility; no ablation against other codes (or a newly added language token) was performed.
-7. **Not implemented.** Speech synthesis (VITS), a mobile/web release for end users, and field testing with native speakers.
+1. **Small Corpus & Silver Labels in v0:** The legacy corpus contains 408 entries (310 sentences $>5$ words and 98 short dictionary entries) with Gemini-assisted Vietnamese translations. Native-speaker human verification of aligned VOV4 pairs is ongoing.
+2. **In-Sample v0 Metrics:** v0 validation loss and BLEU (`12.46`) suffered from bidirectional sample-level split leakage and missing `tgt_lang` tags. All v1 experiments enforce document-level splits (`src/make_splits.py`) and verified target tags (`src/check_lang_tags.py`).
+3. **Sentence-Level Adequacy:** Under 408 pairs, fine-tuned outputs exhibit lexical acquisition without reliable syntactic fidelity (§4.3).
+4. **Unimplemented Modalities:** VITS speech synthesis and field evaluations with native Ede speakers in Đắk Lắk are not yet implemented.
 
-**Roadmap (from the proposal)**
+**Development Roadmap**
 
-| Phase | Planned work | Target |
+| Phase | Planned Milestones | Target |
 | :--- | :--- | :--- |
-| 2 — Data expansion (Nov–Dec 2026) | Hold out a test set at pair level and report BLEU and chrF with confidence intervals; scrape more VOV4 and Báo Đắk Lắk articles; back-translation and augmentation; re-train on 3,000–5,000 pairs | Held-out BLEU > 25 |
-| 3 — Multimodal integration (Dec 2026–Jan 2027) | Add VITS text-to-speech; package as a web/mobile demo | End-to-end text + speech demo |
-| 4 — Field evaluation | Trials with native speakers in Đắk Lắk; interface refinement | MOS > 4.0 |
+| **Phase 2 — Corpus Expansion & Ablation** | Complete human review of `aligned_v1.csv` from VOV4 and Báo Đắk Lắk (3,000–5,000 verified pairs); run multi-seed proxy ablations (`ind_Latn`, `zsm_Latn`, etc.) on `dev.csv` | Held-out `test.csv` BLEU > 25 |
+| **Phase 3 — Multimodal Integration** | Train VITS end-to-end Text-to-Speech on native Ede audio; deploy unified Text + Speech web/mobile interface | End-to-end bilingual speech demo |
+| **Phase 4 — Field Evaluation** | Conduct usability and translation quality trials with native speakers in Đắk Lắk | Native speaker MOS > 4.0 |
 
 ---
 
 ## 8. Team, AI Disclosure & Citation
 
-**Authors** — Grade 11 Mathematics, High School for the Gifted (PTNK), VNU-HCM. The project had no faculty advisor.
+**Authors** — Grade 11 Mathematics, High School for the Gifted (PTNK), Vietnam National University Ho Chi Minh City (VNU-HCM). Independent student research project (no faculty advisor).
 
-* **Lê Nghiêm Gia Phú (lead author):** designed and implemented the data pipeline (scraping and Gemini-based labeling), configured hyperparameters, ran fine-tuning on Colab, measured loss and BLEU, and surveyed the literature.
-* **Trần Hưng Phát:** collected and manually checked Ede data, performed Unicode NFC preprocessing, built the Gradio web interface, and edited the written report.
+* **Lê Nghiêm Gia Phú (Lead Author):** Designed and implemented the scraping, sentence alignment, anti-leakage splitting, training, and evaluation pipelines; ran Colab GPU experiments; surveyed low-resource NMT literature.
+* **Trần Hưng Phát:** Collected and manually verified Ede data, implemented Unicode NFC preprocessing, built the Gradio web demo, and co-edited the research proposal and poster.
 
-**AI and digital-tool disclosure** (full declaration submitted with the PIISE dossier)
+**AI & Digital-Tool Disclosure** (submitted with the PIISE dossier)
 
-| Tool | Purpose | Verification by the team |
+| Tool | Purpose | Human Verification |
 | :--- | :--- | :--- |
-| Google Gemini API (`gemini-1.5-flash`) | Automatic Ede–Vietnamese pair labeling into JSON/CSV | Manual reading and cross-checking of exported pairs for meaning and font errors |
-| ChatGPT-4o / Claude 3.5 | Python script support (scraping, Unicode handling, library debugging) and report-structure advice | Code executed on Colab; text rewritten by the team |
-| Google Colab (T4) & Hugging Face | Compute and open-source model/libraries | Loss monitored directly; inference spot-checked |
+| Google Gemini API (`gemini-1.5-flash`) | Initial v0 Ede–Vietnamese JSON/CSV silver labeling | Manually cross-checked by the team for semantic and font accuracy; audited via `prepare_legacy.py` |
+| ChatGPT-4o / Claude 3.5 | Python engineering assistance (scraping, alignment, debugging) and structural editing | All code reviewed, tested, and executed directly by the authors |
+| Google Colab (T4) & Hugging Face | GPU compute, pretrained `NLLB-200` weights, and `transformers` / `sacrebleu` libraries | Metrics logged directly and outputs qualitatively inspected |
 
 **References**
 
-- NLLB Team, Costa-jussà, M. R., et al. *No Language Left Behind: Scaling Human-Centered Machine Translation.* arXiv:2207.04672, 2022.
-- Kim, J., Kong, J., & Son, J. *Conditional Variational Autoencoder with Adversarial Learning for End-to-End Text-to-Speech (VITS).* ICML 2021.
-- Post, M. *A Call for Clarity in Reporting BLEU Scores.* WMT 2018 (SacreBLEU).
+* NLLB Team, Costa-jussà, M. R., et al. *No Language Left Behind: Scaling Human-Centered Machine Translation.* arXiv:2207.04672, 2022.
+* Gale, W. A., & Church, K. W. *A Program for Aligning Sentences in Bilingual Corpora.* Computational Linguistics, 19(1), 75–102, 1993.
+* Popović, M. *chrF++: words helping character n-grams.* WMT 2017.
+* Post, M. *A Call for Clarity in Reporting BLEU Scores.* WMT 2018 (SacreBLEU).
+* Kim, J., Kong, J., & Son, J. *Conditional Variational Autoencoder with Adversarial Learning for End-to-End Text-to-Speech (VITS).* ICML 2021.
 
 **Citation**
 
@@ -304,4 +337,4 @@ The Ede text originates from publicly accessible VOV4 articles and is used stric
 
 ## 9. License
 
-Source code is released under the **MIT License** (see [`LICENSE`](./LICENSE)). Data and documents are subject to the notice in §6.3.
+Source code is released under the **MIT License** (see [`LICENSE`](./LICENSE)). Datasets and proposal documents are subject to the copyright notice in §6.4.
