@@ -1,15 +1,16 @@
-# Trên Google Colab torch đã có sẵn; không cần cài lại.
-torch>=2.1
-transformers>=4.44
-datasets>=2.19
-accelerate>=0.30
-sentencepiece>=0.2
-sacrebleu>=2.4
-peft>=0.11
-pandas>=2.0
-pyyaml>=6.0
+# Data collection and plotting (src/)
 requests>=2.31
 beautifulsoup4>=4.12
 matplotlib>=3.7
-pytest>=8.0
-gradio>=4.0   # chỉ cần khi làm demo
+
+# Fine-tuning notebook (Google Colab already ships most of these)
+torch>=2.0
+transformers>=4.40
+datasets>=2.18
+accelerate>=0.28
+sentencepiece>=0.2
+evaluate>=0.4
+sacrebleu>=2.4
+pandas>=2.0
+gradio>=4.0
+tqdm>=4.66
