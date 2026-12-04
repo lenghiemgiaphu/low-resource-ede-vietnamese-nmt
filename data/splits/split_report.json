@@ -1,0 +1,19 @@
+{
+  "dropped_duplicate_ede": 11,
+  "dropped_train_overlapping_eval": 0,
+  "n_train": 324,
+  "n_dev": 39,
+  "n_test": 34,
+  "n_eligible_for_eval": 281,
+  "groups_test": [
+    "legacy_blk02",
+    "legacy_blk05",
+    "legacy_blk21"
+  ],
+  "groups_dev": [
+    "legacy_blk09",
+    "legacy_blk12",
+    "legacy_blk15"
+  ],
+  "seed": 42
+}

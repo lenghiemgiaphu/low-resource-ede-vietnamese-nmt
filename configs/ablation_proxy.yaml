@@ -1,0 +1,6 @@
+# Thí nghiệm: mã ngôn ngữ nào làm "đại diện" tốt nhất cho Ê Đê?
+# Giả thuyết: ace_Latn (Acehnese, cùng nhánh Chamic với Ê Đê) >= ind_Latn.
+base_config: configs/base.yaml
+output_root: runs
+proxies: [ind_Latn, zsm_Latn, ace_Latn, vie_Latn, eng_Latn]
+seeds: [1, 2, 3]
