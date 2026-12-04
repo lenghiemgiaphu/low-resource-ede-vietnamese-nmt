@@ -122,7 +122,9 @@ NLLB-200 supports 200 languages but has no token for Ede. A zero-shot CPU probe 
 
 Training minimizes token-level cross-entropy loss:
 
-$$\mathcal{L}(\theta) = -\frac{1}{T}\sum_{t=1}^{T}\log p_{\theta}\left(y_t \mid y_{<t}, x\right)$$
+$$
+\mathcal{L}(\theta) = -\frac{1}{T}\sum_{t=1}^{T}\log p_{\theta}\left(y_t \mid y_{\lt t}, x\right)
+$$
 
 ### 3.5 Evaluation Metrics
 
