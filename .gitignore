@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+runs/*
+!runs/.gitkeep
+*.pt
+*.bin
+*.safetensors
+.env
+.DS_Store
+.pytest_cache/
+# Văn bản của bên thứ ba (CC BY-NC, Kinh Thánh, tin VOV): không đưa lên GitHub
+data/external/
+data/splits_clean/
+data/arms/
+data/pilot/
+data/pilot_smoke/
+*.predictions.csv
+# Đánh giá thi cử: riêng tư, không công khai
+docs/YAU_2027.md

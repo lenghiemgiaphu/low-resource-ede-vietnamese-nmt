@@ -1,0 +1,18 @@
+# Đã chạy thử với các phiên bản ghi bên phải (Python 3.12, Windows, CPU, 24/12/2026).
+# Trên Google Colab torch đã có sẵn; không cần cài lại.
+numpy>=2.0            # 2.5.5
+scipy>=1.13           # 1.18.1
+pandas>=2.2           # 3.1.2
+sacrebleu>=2.4        # 2.6.0
+pyyaml>=6.0
+requests>=2.31
+matplotlib>=3.7
+pytest>=8.0           # 9.2.0
+beautifulsoup4>=4.12  # chỉ cho scraper
+pyarrow>=15           # chỉ cho fetch_nirvlab.py (hoặc dùng --api)
+# --- phần dưới chỉ cần khi huấn luyện / chạy NLLB ---
+torch>=2.1            # 2.16.0
+transformers>=4.44    # 5.27.1
+accelerate>=0.30
+sentencepiece>=0.2
+peft>=0.11            # chỉ khi use_lora=true (chưa chạy thử)

@@ -1,0 +1,26 @@
+# Cấu hình gốc. Ghi đè bằng: python src/train.py --set epochs=30 use_lora=true
+model_name: facebook/nllb-200-distilled-600M
+ede_code: ind_Latn          # mã NLLB mượn làm "đại diện" cho Ê Đê
+new_lang_token: null        # vd "ede_Latn" để thêm token mới (thí nghiệm)
+init_from: ind_Latn         # token dùng để khởi tạo embedding của token mới
+directions: [ede2vi, vi2ede]
+data_dir: data/splits
+max_length: 128
+seed: 42
+epochs: 15                  # có dừng sớm theo dev loss
+patience: 4
+learning_rate: 5.0e-5
+weight_decay: 0.01
+warmup_ratio: 0.1
+label_smoothing: 0.1
+batch_size: 4               # nếu hết VRAM: giảm xuống 2 hoặc 1, tăng grad_accum tương ứng
+grad_accum: 2
+fp16: true                  # T4 không hỗ trợ bf16
+gradient_checkpointing: true
+use_lora: false
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, out_proj]
+report_to: none             # đổi thành "wandb" hoặc "tensorboard" nếu muốn

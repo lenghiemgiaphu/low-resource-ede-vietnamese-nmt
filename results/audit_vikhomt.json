@@ -1,0 +1,57 @@
+{
+  "name": "vikhomt",
+  "n_pairs": 10027,
+  "n_train": 8124,
+  "n_test": 1000,
+  "note": "Split gốc không công bố; đây là giá trị KỲ VỌNG nếu chia ngẫu nhiên theo câu.",
+  "contamination": [
+    {
+      "tau": 1.0,
+      "edges": 1570,
+      "largest_component": 44,
+      "expected": 0.127,
+      "monte_carlo_mean": 0.1281,
+      "monte_carlo_sd": 0.0087
+    },
+    {
+      "tau": 0.9,
+      "edges": 1615,
+      "largest_component": 44,
+      "expected": 0.1325,
+      "monte_carlo_mean": 0.1336,
+      "monte_carlo_sd": 0.0089
+    },
+    {
+      "tau": 0.8,
+      "edges": 1670,
+      "largest_component": 44,
+      "expected": 0.1384,
+      "monte_carlo_mean": 0.1399,
+      "monte_carlo_sd": 0.0092
+    },
+    {
+      "tau": 0.7,
+      "edges": 1972,
+      "largest_component": 44,
+      "expected": 0.1505,
+      "monte_carlo_mean": 0.1518,
+      "monte_carlo_sd": 0.0098
+    },
+    {
+      "tau": 0.6,
+      "edges": 2150,
+      "largest_component": 44,
+      "expected": 0.1693,
+      "monte_carlo_mean": 0.1709,
+      "monte_carlo_sd": 0.0105
+    },
+    {
+      "tau": 0.5,
+      "edges": 2569,
+      "largest_component": 45,
+      "expected": 0.2067,
+      "monte_carlo_mean": 0.2076,
+      "monte_carlo_sd": 0.0113
+    }
+  ]
+}

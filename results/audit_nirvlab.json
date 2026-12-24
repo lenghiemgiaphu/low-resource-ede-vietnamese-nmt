@@ -1,0 +1,516 @@
+{
+  "name": "nirvlab",
+  "n_pairs": 17092,
+  "splits": {
+    "train": 15092,
+    "validation": 1000,
+    "test": 1000
+  },
+  "strata": {
+    "test": {
+      "bible": 418,
+      "lexical": 337,
+      "other": 118,
+      "template": 127
+    },
+    "train": {
+      "bible": 5909,
+      "lexical": 5338,
+      "other": 1868,
+      "template": 1977
+    },
+    "validation": {
+      "bible": 425,
+      "lexical": 350,
+      "other": 121,
+      "template": 104
+    }
+  },
+  "median_ede_words": 8.0,
+  "contamination": [
+    {
+      "tau": 1.0,
+      "edges": 2384,
+      "largest_component": 52,
+      "expected": 0.1473,
+      "monte_carlo_mean": 0.1476,
+      "monte_carlo_sd": 0.0112,
+      "observed": 0.14
+    },
+    {
+      "tau": 0.9,
+      "edges": 2400,
+      "largest_component": 52,
+      "expected": 0.1488,
+      "monte_carlo_mean": 0.1493,
+      "monte_carlo_sd": 0.0109,
+      "observed": 0.141
+    },
+    {
+      "tau": 0.8,
+      "edges": 2672,
+      "largest_component": 52,
+      "expected": 0.1709,
+      "monte_carlo_mean": 0.1714,
+      "monte_carlo_sd": 0.0112,
+      "observed": 0.162
+    },
+    {
+      "tau": 0.7,
+      "edges": 3571,
+      "largest_component": 52,
+      "expected": 0.2205,
+      "monte_carlo_mean": 0.2214,
+      "monte_carlo_sd": 0.012,
+      "observed": 0.219
+    },
+    {
+      "tau": 0.6,
+      "edges": 6029,
+      "largest_component": 235,
+      "expected": 0.2941,
+      "monte_carlo_mean": 0.2959,
+      "monte_carlo_sd": 0.0124,
+      "observed": 0.284
+    },
+    {
+      "tau": 0.5,
+      "edges": 13778,
+      "largest_component": 2248,
+      "expected": 0.4024,
+      "monte_carlo_mean": 0.4028,
+      "monte_carlo_sd": 0.0132,
+      "observed": 0.387
+    }
+  ],
+  "contamination_by_stratum": {
+    "bible": {
+      "n": 418,
+      "exact": 0.005,
+      "tau_0.5": 0.081
+    },
+    "lexical": {
+      "n": 337,
+      "exact": 0.401,
+      "tau_0.5": 0.608
+    },
+    "other": {
+      "n": 118,
+      "exact": 0.025,
+      "tau_0.5": 0.254
+    },
+    "template": {
+      "n": 127,
+      "exact": 0.0,
+      "tau_0.5": 0.929
+    }
+  },
+  "clean_split": {
+    "tau": 0.5,
+    "seed": 0,
+    "min_words": 5,
+    "sizes": {
+      "train": 15651,
+      "dev": 441,
+      "test": 1000
+    },
+    "test_strata": {
+      "bible": 631,
+      "other": 197,
+      "template": 172
+    },
+    "leaked_test_rows": 0
+  },
+  "published_split_scores": {
+    "ede2vi": {
+      "lexical": {
+        "corpus_bleu": 6.7243,
+        "corpus_chrf++": 25.7059,
+        "sentence_chrf++": {
+          "mean": 28.0053,
+          "ci95": [
+            26.5721,
+            29.412
+          ],
+          "se": 0.7462,
+          "n": 1000,
+          "k": 1000
+        },
+        "sentence_chrf++_cluster_ci": {
+          "mean": 28.0053,
+          "ci95": [
+            23.6875,
+            33.186
+          ],
+          "se": 2.701,
+          "n": 1000,
+          "k": 834
+        },
+        "clean_only": {
+          "mean": 24.574,
+          "ci95": [
+            23.2027,
+            26.0139
+          ],
+          "se": 0.7172,
+          "n": 613,
+          "k": 610
+        },
+        "contaminated_only": {
+          "mean": 33.4405,
+          "ci95": [
+            23.0907,
+            40.6005
+          ],
+          "se": 5.1905,
+          "n": 387,
+          "k": 228
+        },
+        "by_stratum": {
+          "bible": 24.2993,
+          "lexical": 21.4722,
+          "other": 34.5304,
+          "template": 51.4765
+        }
+      },
+      "tm": {
+        "corpus_bleu": 15.3918,
+        "corpus_chrf++": 29.7516,
+        "sentence_chrf++": {
+          "mean": 29.7313,
+          "ci95": [
+            28.1519,
+            31.3381
+          ],
+          "se": 0.8033,
+          "n": 1000,
+          "k": 1000
+        },
+        "sentence_chrf++_cluster_ci": {
+          "mean": 29.7313,
+          "ci95": [
+            22.8178,
+            38.9025
+          ],
+          "se": 4.9475,
+          "n": 1000,
+          "k": 834
+        },
+        "clean_only": {
+          "mean": 22.582,
+          "ci95": [
+            21.5028,
+            23.6596
+          ],
+          "se": 0.5497,
+          "n": 613,
+          "k": 610
+        },
+        "contaminated_only": {
+          "mean": 41.0556,
+          "ci95": [
+            24.1214,
+            53.6033
+          ],
+          "se": 9.2779,
+          "n": 387,
+          "k": 228
+        },
+        "by_stratum": {
+          "bible": 27.642,
+          "lexical": 14.3219,
+          "other": 38.1464,
+          "template": 69.6783
+        }
+      },
+      "copy": {
+        "corpus_bleu": 0.5869,
+        "corpus_chrf++": 8.3962,
+        "sentence_chrf++": {
+          "mean": 6.7156,
+          "ci95": [
+            6.4093,
+            7.0327
+          ],
+          "se": 0.1574,
+          "n": 1000,
+          "k": 1000
+        },
+        "sentence_chrf++_cluster_ci": {
+          "mean": 6.7156,
+          "ci95": [
+            6.1728,
+            7.2607
+          ],
+          "se": 0.2839,
+          "n": 1000,
+          "k": 834
+        },
+        "clean_only": {
+          "mean": 7.4227,
+          "ci95": [
+            7.0614,
+            7.8223
+          ],
+          "se": 0.1905,
+          "n": 613,
+          "k": 610
+        },
+        "contaminated_only": {
+          "mean": 5.5957,
+          "ci95": [
+            3.6486,
+            6.9665
+          ],
+          "se": 1.0068,
+          "n": 387,
+          "k": 228
+        },
+        "by_stratum": {
+          "bible": 8.3323,
+          "lexical": 2.7852,
+          "other": 9.3575,
+          "template": 9.3693
+        }
+      },
+      "tm_minus_lexical": {
+        "all": {
+          "mean": 1.7259,
+          "ci95": [
+            -2.2774,
+            6.3959
+          ],
+          "se": 2.4118,
+          "n": 1000,
+          "k": 834,
+          "p": 0.8866,
+          "p_holm": 0.8866
+        },
+        "clean_only": {
+          "mean": -1.992,
+          "ci95": [
+            -3.5489,
+            -0.4429
+          ],
+          "se": 0.7672,
+          "n": 613,
+          "k": 610,
+          "p": 0.0085,
+          "p_holm": 0.0255
+        },
+        "contaminated_only": {
+          "mean": 7.615,
+          "ci95": [
+            -1.9672,
+            13.6796
+          ],
+          "se": 4.4745,
+          "n": 387,
+          "k": 228,
+          "p": 0.2944,
+          "p_holm": 0.5887
+        }
+      }
+    },
+    "vi2ede": {
+      "lexical": {
+        "corpus_bleu": 8.5081,
+        "corpus_chrf++": 33.3756,
+        "sentence_chrf++": {
+          "mean": 32.1909,
+          "ci95": [
+            30.7198,
+            33.6665
+          ],
+          "se": 0.75,
+          "n": 1000,
+          "k": 1000
+        },
+        "sentence_chrf++_cluster_ci": {
+          "mean": 32.1909,
+          "ci95": [
+            27.335,
+            38.0641
+          ],
+          "se": 3.1223,
+          "n": 1000,
+          "k": 834
+        },
+        "clean_only": {
+          "mean": 29.5816,
+          "ci95": [
+            28.2151,
+            31.0096
+          ],
+          "se": 0.7091,
+          "n": 613,
+          "k": 610
+        },
+        "contaminated_only": {
+          "mean": 36.3238,
+          "ci95": [
+            23.4354,
+            45.2188
+          ],
+          "se": 6.6647,
+          "n": 387,
+          "k": 228
+        },
+        "by_stratum": {
+          "bible": 31.4083,
+          "lexical": 19.0965,
+          "other": 42.6431,
+          "template": 59.8015
+        }
+      },
+      "tm": {
+        "corpus_bleu": 17.8595,
+        "corpus_chrf++": 34.0973,
+        "sentence_chrf++": {
+          "mean": 32.5456,
+          "ci95": [
+            30.9925,
+            34.0238
+          ],
+          "se": 0.7865,
+          "n": 1000,
+          "k": 1000
+        },
+        "sentence_chrf++_cluster_ci": {
+          "mean": 32.5456,
+          "ci95": [
+            26.0936,
+            40.8442
+          ],
+          "se": 4.4815,
+          "n": 1000,
+          "k": 834
+        },
+        "clean_only": {
+          "mean": 26.0578,
+          "ci95": [
+            24.8204,
+            27.2716
+          ],
+          "se": 0.627,
+          "n": 613,
+          "k": 610
+        },
+        "contaminated_only": {
+          "mean": 42.8221,
+          "ci95": [
+            27.1687,
+            54.2762
+          ],
+          "se": 8.4368,
+          "n": 387,
+          "k": 228
+        },
+        "by_stratum": {
+          "bible": 31.9673,
+          "lexical": 16.4818,
+          "other": 42.2573,
+          "template": 68.0515
+        }
+      },
+      "copy": {
+        "corpus_bleu": 0.591,
+        "corpus_chrf++": 8.1252,
+        "sentence_chrf++": {
+          "mean": 6.6719,
+          "ci95": [
+            6.3642,
+            7.0194
+          ],
+          "se": 0.1667,
+          "n": 1000,
+          "k": 1000
+        },
+        "sentence_chrf++_cluster_ci": {
+          "mean": 6.6719,
+          "ci95": [
+            6.1305,
+            7.2061
+          ],
+          "se": 0.2824,
+          "n": 1000,
+          "k": 834
+        },
+        "clean_only": {
+          "mean": 7.3225,
+          "ci95": [
+            6.933,
+            7.747
+          ],
+          "se": 0.2099,
+          "n": 613,
+          "k": 610
+        },
+        "contaminated_only": {
+          "mean": 5.6414,
+          "ci95": [
+            3.7625,
+            6.9346
+          ],
+          "se": 0.96,
+          "n": 387,
+          "k": 228
+        },
+        "by_stratum": {
+          "bible": 8.025,
+          "lexical": 3.1493,
+          "other": 9.2731,
+          "template": 9.1493
+        }
+      },
+      "tm_minus_lexical": {
+        "all": {
+          "mean": 0.3547,
+          "ci95": [
+            -2.5571,
+            3.3401
+          ],
+          "se": 1.5757,
+          "n": 1000,
+          "k": 834,
+          "p": 0.9465,
+          "p_holm": 0.9465
+        },
+        "clean_only": {
+          "mean": -3.5238,
+          "ci95": [
+            -5.0469,
+            -2.0739
+          ],
+          "se": 0.7468,
+          "n": 613,
+          "k": 610,
+          "p": 0.0005,
+          "p_holm": 0.0015
+        },
+        "contaminated_only": {
+          "mean": 6.4983,
+          "ci95": [
+            0.6152,
+            9.6782
+          ],
+          "se": 2.4657,
+          "n": 387,
+          "k": 228,
+          "p": 0.039,
+          "p_holm": 0.078
+        }
+      }
+    },
+    "signature": {
+      "bleu": "nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp|version:2.6.0",
+      "chrf++": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0"
+    }
+  },
+  "vov4_news_oov": {
+    "n_sentences": 281,
+    "n_not_in_corpus": 281,
+    "oov_rate_not_in_corpus": 0.0409,
+    "oov_rate_published_test": 0.0108
+  }
+}

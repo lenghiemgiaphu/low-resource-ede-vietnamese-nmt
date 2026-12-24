@@ -1,0 +1,90 @@
+{
+  "n_rows": 408,
+  "n_scraped_vov4": 281,
+  "n_unverified_source": 127,
+  "n_short_le5_words": 98,
+  "n_sentences_gt5_words": 310,
+  "n_duplicate_ede": 11,
+  "duplicate_ede_with_conflicting_vi": [
+    {
+      "ids": [
+        12,
+        382
+      ],
+      "n_distinct_vi": 2
+    },
+    {
+      "ids": [
+        43,
+        402
+      ],
+      "n_distinct_vi": 2
+    },
+    {
+      "ids": [
+        30,
+        386
+      ],
+      "n_distinct_vi": 2
+    },
+    {
+      "ids": [
+        36,
+        399
+      ],
+      "n_distinct_vi": 2
+    },
+    {
+      "ids": [
+        37,
+        400
+      ],
+      "n_distinct_vi": 2
+    },
+    {
+      "ids": [
+        34,
+        398
+      ],
+      "n_distinct_vi": 2
+    },
+    {
+      "ids": [
+        9,
+        381
+      ],
+      "n_distinct_vi": 2
+    },
+    {
+      "ids": [
+        16,
+        383
+      ],
+      "n_distinct_vi": 2
+    },
+    {
+      "ids": [
+        40,
+        401
+      ],
+      "n_distinct_vi": 2
+    },
+    {
+      "ids": [
+        27,
+        384
+      ],
+      "n_distinct_vi": 2
+    },
+    {
+      "ids": [
+        29,
+        385
+      ],
+      "n_distinct_vi": 2
+    }
+  ],
+  "n_ratio_outliers": 1,
+  "ede_tokens": 10142,
+  "ede_types": 1043
+}

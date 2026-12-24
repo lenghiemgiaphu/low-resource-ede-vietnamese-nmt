@@ -1,0 +1,11 @@
+# Thí nghiệm bắt cặp: train sạch so với train có rò rỉ, cùng cỡ, cùng tập test.
+# Dữ liệu: python src/leak_experiment.py --export-arms 1 2 3
+base_config: configs/base.yaml
+arms_root: data/arms
+output_root: runs/arms
+results_root: results/arms
+seeds: [1, 2, 3]
+ede_code: ind_Latn
+overrides:            # hai nhánh PHẢI dùng cấu hình giống hệt nhau
+  epochs: 3
+  patience: 99        # không dừng sớm: cùng số bước cho cả hai nhánh

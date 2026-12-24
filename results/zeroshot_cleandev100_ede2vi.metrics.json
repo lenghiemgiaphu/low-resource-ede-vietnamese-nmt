@@ -1,0 +1,23 @@
+{
+  "n": 100,
+  "direction": "ede2vi",
+  "data": "data/splits_clean/dev.csv",
+  "model": "facebook/nllb-200-distilled-600M",
+  "ede_code": "ind_Latn",
+  "bleu": {
+    "score": 0.54,
+    "ci95": [
+      0.23,
+      0.96
+    ],
+    "signature": "nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp|version:2.6.0"
+  },
+  "chrf++": {
+    "score": 9.19,
+    "ci95": [
+      8.28,
+      10.1
+    ],
+    "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0"
+  }
+}
