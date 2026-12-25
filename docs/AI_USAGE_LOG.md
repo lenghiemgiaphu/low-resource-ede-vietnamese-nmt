@@ -33,6 +33,15 @@ chạy chính thức; phát hiện các seed dùng chung 387 cụm.
 **Code do AI viết:** `src/pilot.py`, `tests/test_pilot.py`, `notebooks/pilot_colab.ipynb`. **Code do AI sửa:**
 `src/leak_experiment.py` (thêm `--test-from`), `notebooks/colab_runner.ipynb` (mục 7 chỉ lấy test trong phần để dành).
 
+**Sau khi bạn chạy thử trên Colab:** AI đọc log, viết `src/resume.py` và `configs/pilot.yaml`, sửa `src/train.py`, `src/pilot.py`,
+`tests/test_pilot.py` và sổ Colab; AI cũng chọn cấu hình huấn luyện của pilot (xem `docs/RESEARCH_LOG.md`).
+
 **Thí nghiệm do AI chạy:** chạy lại hai script kiểm toán; hai mốc TM và bảng từ trên tập pilot.
+
+**Ngày 25/12/2026 (làm qua đêm theo yêu cầu của bạn):** AI đề xuất và chạy thí nghiệm tách nguyên nhân đổi hạng
+(`src/decompose_flip.py`); viết `src/analyze_pilot.py` và hai file test đi kèm; thêm định nghĩa nhiễm hai phía vào
+`src/audit_corpus.py`; đính chính README và nhật ký. Bốn phiên AI chạy song song; ba phiên kia làm kho ngôn ngữ khác, tổng
+quan tài liệu, luật thi và người hướng dẫn. Buổi sáng, AI viết `notebooks/pilot_kaggle_B.ipynb`, thêm `--only` vào `src/pilot.py` và cho
+`src/fetch_nirvlab.py` tự chuyển sang API khi thiếu pyarrow.
 
 **AI không làm:** chạy NLLB thật, `docs/PREREG.md`, bản tóm tắt hoặc thư gửi người hướng dẫn.

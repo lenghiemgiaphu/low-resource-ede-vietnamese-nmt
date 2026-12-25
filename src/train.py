@@ -9,12 +9,14 @@ Ví dụ:
   * đặt ĐÚNG cả src_lang và tgt_lang cho từng hướng và có kiểm tra tự động (check_tags);
   * dev set tách riêng (theo nhóm bài), dừng sớm theo eval_loss, lưu mô hình tốt nhất;
   * seed, cấu hình và phiên bản thư viện được ghi vào run_meta.json;
-  * tùy chọn LoRA và tùy chọn thêm token ngôn ngữ mới (new_lang_token).
+  * tùy chọn LoRA và tùy chọn thêm token ngôn ngữ mới (new_lang_token);
+  * --resume-dir + save_steps: chạy tiếp đúng chỗ khi Colab bị ngắt (xem resume.py).
 Đã chạy thử trọn vòng (huấn luyện -> lưu -> đánh giá) trên CPU với mô hình tí hon, xem
-tests/test_train_smoke.py. CHƯA chạy trên GPU với NLLB thật: hãy chạy epochs=1 trước.
+tests/test_train_smoke.py. Với NLLB thật trên GPU T4 mới chạy thử 100 bước (24/12/2026).
 """
 import argparse
 import glob
+import hashlib
 import inspect
 import json
 import os
@@ -22,14 +24,17 @@ import random
 import shutil
 import subprocess
 import sys
+import time
 
 import pandas as pd
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from resume import SlotStore  # noqa: E402
 from utils import check_tags, normalize_text  # noqa: E402
 
 VI = "vie_Latn"
+STOPPED = 75      # mã thoát của --stop-at
 
 
 def load_cfg(path, overrides, proxy=None, seed=None):
@@ -115,6 +120,75 @@ class Collator:
         return b
 
 
+def run_tag(cfg, train_csv):
+    """Nhận diện một lần huấn luyện: đổi cấu hình hoặc dữ liệu thì không được chạy tiếp từ checkpoint cũ."""
+    with open(train_csv, "rb") as f:
+        h = hashlib.sha256(f.read())
+    h.update(json.dumps(cfg, sort_keys=True).encode())
+    return h.hexdigest()
+
+
+def make_callback(store, stop_at):
+    from transformers import TrainerCallback
+
+    class Progress(TrainerCallback):
+        """Đo thời gian từng bước, chép checkpoint sang nơi bền, và giả lập bị ngắt (stop_at)."""
+        steps, step_sec, save_sec, t = 0, 0.0, 0.0, 0.0
+
+        def on_step_begin(self, args, state, control, **kw):
+            self.t = time.perf_counter()
+
+        def on_step_end(self, args, state, control, **kw):
+            now = time.perf_counter()
+            self.steps += 1
+            if self.steps > 10:                  # bỏ vài bước đầu (khởi động GPU)
+                self.step_sec += now - self.t
+            self.t = now
+            if stop_at and state.global_step >= stop_at:
+                print(f"[giả lập bị ngắt] ở bước {state.global_step}", flush=True)
+                os._exit(STOPPED)
+
+        def on_save(self, args, state, control, **kw):
+            if store:
+                try:
+                    store.save(os.path.join(args.output_dir, f"checkpoint-{state.global_step}"), state.global_step)
+                    print(f"[đã lưu] bước {state.global_step}/{state.max_steps}", flush=True)
+                except OSError as e:             # vd Drive hết chỗ: vẫn huấn luyện tiếp
+                    print(f"[CHÚ Ý] không lưu được checkpoint ({e}); nếu bị ngắt sẽ mất phần này", flush=True)
+            self.save_sec = time.perf_counter() - self.t
+
+        def timing(self):
+            n = self.steps - 10
+            return {"sec_per_step": self.step_sec / n if n > 0 else None, "sec_per_save": self.save_sec}
+    return Progress()
+
+
+def checked_trainer(base, batch_size):
+    """Trainer thử lô dài nhất ngay trước bước đầu, để thiếu bộ nhớ thì lộ ra sau 1 phút chứ không phải 1 giờ."""
+    import torch
+
+    class CheckedTrainer(base):
+        checked = False
+
+        def training_step(self, model, inputs, *a, **k):
+            if not self.checked:
+                self.checked = True
+                rows = sorted(self.train_dataset, key=lambda r: -len(r["input_ids"]) - len(r["labels"]))[:batch_size]
+                gpus = list(range(torch.cuda.device_count()))
+                try:
+                    with torch.random.fork_rng(gpus):    # không làm lệch chuỗi ngẫu nhiên của lần chạy
+                        super().training_step(model, self.data_collator(rows), *a, **k)
+                except torch.OutOfMemoryError:
+                    raise SystemExit("[HẾT BỘ NHỚ GPU] Thêm vào lệnh: --set batch_size=4 grad_accum=2 "
+                                     "(dùng cho CẢ HAI mô hình, và ghi vào nhật ký).")
+                model.zero_grad()
+                if gpus:
+                    print(f"[bộ nhớ] lô dài nhất: {torch.cuda.max_memory_allocated() / 2**30:.1f} / "
+                          f"{torch.cuda.mem_get_info()[1] / 2**30:.1f} GB", flush=True)
+            return super().training_step(model, inputs, *a, **k)
+    return CheckedTrainer
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default="configs/base.yaml")
@@ -122,6 +196,8 @@ def main():
     ap.add_argument("--proxy")
     ap.add_argument("--seed", type=int)
     ap.add_argument("--set", nargs="*", default=[], help="ghi đè cấu hình: key=value")
+    ap.add_argument("--resume-dir", help="thư mục bền (Google Drive) để lưu và chạy tiếp; cần save_steps")
+    ap.add_argument("--stop-at", type=int, help="giả lập bị ngắt ở bước này (để thử --resume-dir)")
     a = ap.parse_args()
     cfg = load_cfg(a.config, a.set, a.proxy, a.seed)
 
@@ -153,20 +229,30 @@ def main():
     model.config.use_cache = not cfg.get("gradient_checkpointing", False)
 
     params = inspect.signature(Seq2SeqTrainingArguments.__init__).parameters
+    best = cfg.get("select_best", True)      # False: lấy mô hình ở bước cuối
+    save = {"save_strategy": "epoch"} if best else {"save_strategy": "no"}
+    store = None
+    if cfg.get("save_steps"):
+        save = {"save_strategy": "steps", "save_steps": cfg["save_steps"]}
+    if a.resume_dir:
+        if best or not cfg.get("save_steps"):
+            ap.error("--resume-dir cần select_best=false và save_steps")
+        store = SlotStore(a.resume_dir, run_tag(cfg, f"{d}/train.csv"))
     strat = "eval_strategy" if "eval_strategy" in params else "evaluation_strategy"
     kw = dict(
-        output_dir=a.output, **{strat: "epoch"}, save_strategy="epoch", logging_strategy="epoch",
+        output_dir=a.output, **{strat: "epoch"}, **save, logging_strategy="epoch",
         per_device_train_batch_size=cfg["batch_size"], per_device_eval_batch_size=cfg["batch_size"],
         gradient_accumulation_steps=cfg["grad_accum"], learning_rate=cfg["learning_rate"],
         weight_decay=cfg["weight_decay"],
         num_train_epochs=cfg["epochs"], label_smoothing_factor=cfg["label_smoothing"],
         fp16=bool(cfg["fp16"] and torch.cuda.is_available()),
         gradient_checkpointing=cfg.get("gradient_checkpointing", False),
-        save_total_limit=2, load_best_model_at_end=True, metric_for_best_model="eval_loss",
-        greater_is_better=False, report_to=cfg["report_to"], seed=cfg["seed"],
+        optim=cfg.get("optim", "adamw_torch"), save_total_limit=2 if best else 1, report_to=cfg["report_to"], seed=cfg["seed"],
         predict_with_generate=False,
     )
-    if "save_only_model" in params:  # không lưu optimizer: mỗi checkpoint NLLB nhẹ đi khoảng 3 lần
+    if best:
+        kw.update(load_best_model_at_end=True, metric_for_best_model="eval_loss", greater_is_better=False)
+    if "save_only_model" in params and not store:  # không chạy tiếp thì không cần lưu optimizer: nhẹ đi nhiều
         kw["save_only_model"] = True
     if "warmup_ratio" in params:
         kw["warmup_ratio"] = cfg["warmup_ratio"]
@@ -174,30 +260,36 @@ def main():
         kw["warmup_steps"] = float(cfg["warmup_ratio"])
     if "gradient_checkpointing_kwargs" in params and kw["gradient_checkpointing"]:
         kw["gradient_checkpointing_kwargs"] = {"use_reentrant": False}
-    trainer = Seq2SeqTrainer(
+    progress = make_callback(store, a.stop_at)
+    trainer = checked_trainer(Seq2SeqTrainer, cfg["batch_size"])(
         model=model, args=Seq2SeqTrainingArguments(**kw), train_dataset=train_ds, eval_dataset=dev_ds,
         data_collator=Collator(tok, model),
-        callbacks=[EarlyStoppingCallback(early_stopping_patience=cfg["patience"])])
-    trainer.train()
+        callbacks=[progress] + ([EarlyStoppingCallback(early_stopping_patience=cfg["patience"])] if best else []))
+    ckpt, step = store.restore(a.output) if store else (None, 0)
+    if ckpt:
+        print(f"[chạy tiếp] từ bước {step}", flush=True)
+    trainer.train(resume_from_checkpoint=ckpt)
 
-    best = os.path.join(a.output, "best")
+    out = os.path.join(a.output, "best")
     final_model = trainer.model.merge_and_unload() if cfg.get("use_lora") else trainer.model
-    final_model.save_pretrained(best)
-    tok.save_pretrained(best)
+    final_model.save_pretrained(out)
+    tok.save_pretrained(out)
     if not cfg.get("keep_checkpoints", False):  # Colab hết ổ đĩa rất nhanh nếu giữ lại
         for c in glob.glob(os.path.join(a.output, "checkpoint-*")):
             shutil.rmtree(c)
     with open(os.path.join(a.output, "log_history.json"), "w") as f:
         json.dump(trainer.state.log_history, f, indent=1)
     try:
-        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True,
+                                         stderr=subprocess.DEVNULL).strip()
     except Exception:
         commit = None
     with open(os.path.join(a.output, "run_meta.json"), "w", encoding="utf-8") as f:
         json.dump({"config": cfg, "ede_code": ede_code, "git_commit": commit,
                    "torch": torch.__version__, "transformers": transformers.__version__,
-                   "n_train": len(train_ds), "n_dev": len(dev_ds)}, f, indent=2, ensure_ascii=False)
-    print("[ok] Mô hình tốt nhất ->", best)
+                   "n_train": len(train_ds), "n_dev": len(dev_ds),
+                   "resumed_from_step": step, **progress.timing()}, f, indent=2, ensure_ascii=False)
+    print("[ok] Mô hình ->", out)
 
 
 if __name__ == "__main__":

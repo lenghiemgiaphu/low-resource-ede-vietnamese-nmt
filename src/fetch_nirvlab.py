@@ -5,7 +5,7 @@ Ra  :  data/external/nirvlab_{train,validation,test}.csv  (KHÔNG commit, xem .g
        data/external/nirvlab_manifest.json                (revision, số dòng, SHA-256)
 
 Mặc định tải parquet ở revision đã ghim (cần `pyarrow`; Colab có sẵn). Máy nào chặn pyarrow
-thì thêm --api: đọc từng trang JSON, chậm hơn vì phải giãn cách để không bị chặn (HTTP 429),
+thì script tự chuyển sang --api: đọc từng trang JSON, chậm hơn vì phải giãn cách để không bị chặn (HTTP 429),
 và API chỉ phục vụ revision mới nhất nên script dừng nếu revision đã đổi.
 Phải trích dẫn khi dùng; không phân phối lại văn bản vì nguồn gồm VOV4 và một bản dịch Kinh
 Thánh (bản quyền thuộc bên thứ ba).
@@ -45,7 +45,12 @@ def pair(row):
 def via_parquet(split):
     import pandas as pd
     r = get(f"{HUB}/datasets/{DATASET}/resolve/{REVISION}/data/{split}-00000-of-00001.parquet")
-    return [pair(x) for x in pd.read_parquet(io.BytesIO(r.content)).to_dict("records")]
+    try:
+        df = pd.read_parquet(io.BytesIO(r.content))
+    except ImportError:
+        print("[chú ý] máy này không dùng được pyarrow; chuyển sang đọc qua API (chậm hơn)")
+        return via_api(split)
+    return [pair(x) for x in df.to_dict("records")]
 
 
 def via_api(split, page=100, pause=0.5):

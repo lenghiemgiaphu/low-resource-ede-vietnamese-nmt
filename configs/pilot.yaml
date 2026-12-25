@@ -1,0 +1,25 @@
+# Cấu hình của src/pilot.py (Colab T4). Hai mô hình A và B PHẢI dùng cấu hình giống hệt nhau.
+# Khác base.yaml ở bốn chỗ, đều chốt trước khi có kết quả nào:
+#   optim: adafactor     trạng thái rất nhỏ -> checkpoint ~2,5 GB thay vì ~7,4 GB (AdamW), vừa Drive miễn phí
+#   batch_size 8 x 1     cùng 8 câu mỗi lần cập nhật như 4 x 2 của base.yaml, nhanh hơn
+#   gradient_checkpointing: false   nhanh hơn; bộ nhớ Adafactor tiết kiệm được đủ bù
+#   select_best: false   luôn lấy mô hình ở bước cuối, để A và B không dừng ở hai epoch khác nhau
+model_name: facebook/nllb-200-distilled-600M
+ede_code: ind_Latn
+directions: [ede2vi, vi2ede]
+data_dir: data/pilot/A
+max_length: 128
+seed: 11
+epochs: 3
+learning_rate: 5.0e-5
+weight_decay: 0.01
+warmup_ratio: 0.1
+label_smoothing: 0.1
+optim: adafactor
+batch_size: 8
+grad_accum: 1
+gradient_checkpointing: false
+fp16: true
+select_best: false
+save_steps: 2000            # lưu sang Drive để chạy tiếp được
+report_to: none

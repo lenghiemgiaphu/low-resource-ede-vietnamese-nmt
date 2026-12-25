@@ -48,7 +48,7 @@ def main():
             a.text(x, hi + 1, f"{m:.1f}", ha="center", color=INK)
     a.set_xticks([0, 1], [f"câu sạch (n={s['tm']['clean_only']['n']})", f"câu nhiễm (n={s['tm']['contaminated_only']['n']})"])
     a.set(ylim=(0, 64), ylabel="chrF++ mức câu")
-    a.set_title("Việt→Ê Đê, split công bố: đảo hạng", loc="left", fontsize=10, fontweight="bold")
+    a.set_title("Việt→Ê Đê, split công bố: câu sạch và câu nhiễm", loc="left", fontsize=10, fontweight="bold")
     a.legend(frameon=False, fontsize=8, loc="upper left")
 
     a, d = ax[2], leak["dose"]["vi2ede"]

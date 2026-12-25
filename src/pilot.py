@@ -13,13 +13,14 @@ lấy lại đúng các cụm đó. Vì vậy pilot chỉ dùng một phần (--
 NLLB ở đây, để dành cho lần chạy có tiền đăng ký.
 
   python src/pilot.py export                 # data/pilot/{A,B}/ và results/pilot/{test,reserved}_ids.csv
-  python src/pilot.py run --smoke            # vài phút: bắt lỗi và ước lượng thời gian
-  python src/pilot.py run --out DIR          # huấn luyện + chấm; chạy lại sẽ bỏ qua mô hình đã xong
+  python src/pilot.py run --smoke --out DIR  # vài phút: bắt lỗi, thử ngắt rồi chạy tiếp, ước lượng thời gian
+  python src/pilot.py run --out DIR          # huấn luyện + chấm; bị ngắt thì chạy lại lệnh này để làm tiếp
   python src/pilot.py compare --out DIR      # DIR/summary.json (có cả hai mốc TM và bảng từ)
 Kết quả là thăm dò: một seed, không dùng để kết luận chính thức.
 """
 import argparse
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -27,6 +28,7 @@ import sys
 
 import numpy as np
 import pandas as pd
+import yaml
 from scipy.sparse.csgraph import connected_components
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -102,6 +104,12 @@ def export(a):
           f"(A {int((g['half'] == 'A').sum())}, B {int((g['half'] == 'B').sum())}); để dành {len(reserved)} cụm")
 
 
+def train_args(a, h, arms, epochs, *extra):
+    return (f"{HERE}/train.py", "--config", a.config, "--output", os.path.join(a.work, h), "--seed", str(a.seed),
+            "--resume-dir", os.path.join(a.out, "_resume"), "--set", f"data_dir={arms}/{h}", f"epochs={epochs}",
+            *extra, *a.set)
+
+
 def smoke_data(arms, root, n_train=400, n_other=40):
     for h in HALVES:
         os.makedirs(f"{root}/{h}", exist_ok=True)
@@ -109,45 +117,92 @@ def smoke_data(arms, root, n_train=400, n_other=40):
             pd.read_csv(f"{arms}/{h}/{f}.csv", keep_default_na=False).head(n).to_csv(f"{root}/{h}/{f}.csv", index=False)
 
 
-def call(*cmd):
+def call(*cmd, expect=0):
     print(">>", " ".join(cmd), flush=True)
-    subprocess.run([sys.executable, *cmd], check=True)
+    # máy có 2 GPU (Kaggle): Trainer sẽ tự gộp hai lô thành một lô 16 câu, khác cấu hình đã chốt -> chỉ dùng 1 GPU
+    env = {"CUDA_VISIBLE_DEVICES": "0", **os.environ}
+    code = subprocess.run([sys.executable, *cmd], env=env).returncode
+    if code != expect:
+        raise SystemExit(f"[DỪNG] lệnh trên thoát với mã {code}; đọc lỗi ngay phía trên")
+
+
+def evaluate(a, h, arms, out):
+    model = os.path.join(a.work, h)
+    for f in ("run_meta.json", "log_history.json"):
+        shutil.copyfile(f"{model}/{f}", f"{out}/{h}_{f}")
+    for d in COLS:
+        call(f"{HERE}/eval_mt.py", "--model", f"{model}/best", "--data", f"{arms}/{h}/test.csv",
+             "--direction", d, "--out", f"{out}/{h}_{d}")
+    shutil.rmtree(model)                             # mỗi mô hình khoảng 2,4 GB
+
+
+def clear_resume(a):
+    from resume import SlotStore
+    SlotStore(os.path.join(a.out, "_resume"), "").clear()
+
+
+def smoke(a):
+    """100 bước, bị ngắt ở bước 70, chạy tiếp từ checkpoint 60, rồi chấm 40 câu."""
+    from train import STOPPED
+    arms, out = "data/pilot_smoke", os.path.join(a.work, "smoke_results")
+    shutil.rmtree(a.work, ignore_errors=True)        # luôn chạy lại từ đầu
+    os.makedirs(out)
+    clear_resume(a)
+    smoke_data(a.arms, arms)
+    args = train_args(a, "A", arms, 1, "save_steps=60")
+    i = args.index("--set")
+    call(*args[:i], "--stop-at", "70", *args[i:], expect=STOPPED)
+    shutil.rmtree(os.path.join(a.work, "A"))         # máy mới của Colab không còn gì ngoài Drive
+    call(*args)
+    evaluate(a, "A", arms, out)
+    clear_resume(a)
+    with open(f"{out}/A_run_meta.json", encoding="utf-8") as f:
+        m = json.load(f)
+    if m["resumed_from_step"] != 60:
+        raise SystemExit("[DỪNG] không chạy tiếp được từ checkpoint; đừng chạy thật, hãy gửi lại log")
+    c, n = m["config"], 2 * len(pd.read_csv(f"{a.arms}/A/train.csv", keep_default_na=False))
+    steps = math.ceil(n / (c["batch_size"] * c["grad_accum"])) * a.epochs
+    with open(a.config, encoding="utf-8") as f:
+        every = yaml.safe_load(f)["save_steps"]
+    hours = (steps * m["sec_per_step"] + (steps // every + 1) * m["sec_per_save"]) / 3600
+    with open(f"{a.out}/smoke_ok.json", "w", encoding="utf-8") as f:
+        json.dump({"hours_per_model": hours, **m}, f, ensure_ascii=False, indent=2)
+    print(f"[ok] Chạy thử xong, kể cả ngắt rồi chạy tiếp. {m['sec_per_step']:.2f} giây/bước, {steps} bước. "
+          f"Ước lượng khoảng {hours:.1f} giờ cho MỖI mô hình (cần 2), chưa tính lúc chấm điểm.")
 
 
 def run(a):
-    arms, out, epochs = a.arms, a.out, a.epochs
+    os.makedirs(a.out, exist_ok=True)
     if a.smoke:
-        arms, out, epochs = "data/pilot_smoke", os.path.join(a.work, "smoke_results"), 1
-        shutil.rmtree(out, ignore_errors=True)      # luôn chạy lại từ đầu
-        smoke_data(a.arms, arms)
-    os.makedirs(out, exist_ok=True)
-    for h in HALVES[:1] if a.smoke else HALVES:
-        done = [os.path.exists(f"{out}/{h}_{d}.metrics.json") for d in COLS]
-        if all(done):
+        return smoke(a)
+    for h in a.only or HALVES:
+        if all(os.path.exists(f"{a.out}/{h}_{d}.metrics.json") for d in COLS):
             print(f"[bỏ qua] mô hình {h} đã xong")
             continue
-        model = os.path.join(a.work, h)              # ổ đĩa tạm của Colab, không phải Drive
-        call(f"{HERE}/train.py", "--config", a.config, "--output", model, "--seed", str(a.seed),
-             "--set", f"data_dir={arms}/{h}", f"epochs={epochs}", "patience=99", *a.set)
-        for f in ("run_meta.json", "log_history.json"):
-            shutil.copy(f"{model}/{f}", f"{out}/{h}_{f}")
-        for d in COLS:
-            call(f"{HERE}/eval_mt.py", "--model", f"{model}/best", "--data", f"{arms}/{h}/test.csv",
-                 "--direction", d, "--out", f"{out}/{h}_{d}")
-        shutil.rmtree(model)                         # mỗi mô hình khoảng 2,4 GB
-    if a.smoke:
-        with open(f"{out}/A_log_history.json") as f:
-            sec = next(x["train_runtime"] for x in json.load(f) if "train_runtime" in x)
-        n, m = (len(pd.read_csv(f"{p}/A/train.csv")) for p in (arms, a.arms))
-        print(f"[ok] Chạy thử xong. Ước lượng: {sec * m / n * a.epochs / 3600:.1f} giờ huấn luyện cho MỖI mô hình "
-              f"(cần 2), {a.epochs} epoch, chưa tính lúc chấm điểm.")
+        shutil.rmtree(os.path.join(a.work, h), ignore_errors=True)
+        call(*train_args(a, h, a.arms, a.epochs))
+        evaluate(a, h, a.arms, a.out)
+    clear_resume(a)
+    print("[ok] Xong mô hình", " và ".join(a.only or HALVES))
 
 
 def read_scores(out, h, d):
     return pd.read_csv(f"{out}/{h}_{d}.predictions.csv", encoding="utf-8-sig", keep_default_na=False)
 
 
+def check_same_settings(out):
+    """Hai mô hình phải cùng cấu hình (chỉ khác data_dir), nếu không thì hiệu ứng lẫn với cấu hình."""
+    cfg = []
+    for h in HALVES:
+        with open(f"{out}/{h}_run_meta.json", encoding="utf-8") as f:
+            cfg.append({k: v for k, v in json.load(f)["config"].items() if k != "data_dir"})
+    bad = sorted(k for k in cfg[0].keys() | cfg[1].keys() if cfg[0].get(k) != cfg[1].get(k))
+    if bad:
+        raise SystemExit(f"[DỪNG] hai mô hình dùng cấu hình khác nhau: {bad}. Phải chạy lại một mô hình.")
+
+
 def compare(a):
+    check_same_settings(a.out)
     test = pd.read_csv(f"{a.arms}/A/test.csv", keep_default_na=False)
     train = {h: pd.read_csv(f"{a.arms}/{h}/train.csv", keep_default_na=False) for h in HALVES}
     res = {"status": "exploratory", "metric": "sentence chrF++ (0-100)", "systems": {}}
@@ -180,11 +235,12 @@ def main():
     ap.add_argument("--arms", default="data/pilot")
     ap.add_argument("--out", default="results/pilot")
     ap.add_argument("--work", default="runs/pilot")
-    ap.add_argument("--config", default="configs/base.yaml")
+    ap.add_argument("--config", default="configs/pilot.yaml")
     ap.add_argument("--frac", type=float, default=0.5, help="phần cụm dùng cho pilot; còn lại để dành")
     ap.add_argument("--min-words", type=int, default=5)
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--epochs", type=int, default=3)
+    ap.add_argument("--only", choices=HALVES, nargs="+", help="chỉ chạy mô hình này (khi mô hình kia đã xong ở máy khác)")
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--set", nargs="*", default=[], help="ghi đè cấu hình của train.py")
     a = ap.parse_args()

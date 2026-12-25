@@ -5,10 +5,12 @@ import sys
 
 import numpy as np
 import pandas as pd
+import pytest
 from scipy import sparse
 from scipy.sparse.csgraph import connected_components
 
 import pilot
+from resume import SlotStore
 
 
 def toy_graph(n_pairs=60, n_single=200):
@@ -58,9 +60,38 @@ def test_compare_reads_predictions_and_writes_summary(tmp_path, monkeypatch):
         for k in pilot.COLS:
             df[["id"]].assign(chrf=[30.0 + 10 * (x == h) for x in ["A", "B"] * (n // 2)]).to_csv(
                 tmp_path / f"{h}_{k}.predictions.csv", index=False, encoding="utf-8-sig")
+        (tmp_path / f"{h}_run_meta.json").write_text(json.dumps({"config": {"epochs": 3, "data_dir": h}}))
     monkeypatch.setattr(sys, "argv", ["pilot.py", "compare", "--arms", str(tmp_path / "arms"), "--out", str(tmp_path)])
     pilot.main()
     with open(os.path.join(tmp_path, "summary.json"), encoding="utf-8") as f:
         s = json.load(f)["systems"]
     assert s["ede2vi"]["nllb"]["effect"] == s["vi2ede"]["nllb"]["effect"] == 10
     assert s["ede2vi"]["tm"]["effect"] == 0      # hai train giống nhau nên không có hiệu ứng
+
+
+def test_compare_refuses_different_settings(tmp_path):
+    for h, ep in (("A", 3), ("B", 2)):
+        (tmp_path / f"{h}_run_meta.json").write_text(json.dumps({"config": {"epochs": ep, "data_dir": h}}))
+    with pytest.raises(SystemExit, match="epochs"):
+        pilot.check_same_settings(str(tmp_path))
+
+
+def test_slots_survive_a_broken_newest_checkpoint(tmp_path):
+    def ckpt(step):
+        d = tmp_path / f"c{step}"
+        d.mkdir()
+        (d / "model").write_bytes(b"w" * step)
+        return str(d)
+    store = SlotStore(str(tmp_path / "s"), "run1")
+    assert store.restore(str(tmp_path / "x")) == (None, 0)
+    for step in (10, 20, 30):
+        store.save(ckpt(step), step)
+    path, step = store.restore(str(tmp_path / "x"))
+    assert step == 30 and os.path.getsize(os.path.join(path, "model")) == 30
+    newest = max(store.slots, key=lambda s: store._meta(s)["step"])
+    with open(os.path.join(newest, "model"), "wb") as f:
+        f.write(b"w" * 29)                                       # tải lên dở dang
+    assert store.restore(str(tmp_path / "y"))[1] == 20
+    assert SlotStore(str(tmp_path / "s"), "run2").restore(str(tmp_path / "z")) == (None, 0)   # lần chạy khác
+    store.clear()
+    assert store.restore(str(tmp_path / "t")) == (None, 0)

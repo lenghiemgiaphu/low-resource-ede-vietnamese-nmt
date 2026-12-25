@@ -54,6 +54,22 @@ def contamination_table(G, n_train, n_test, is_train=None, test_idx=None, reps=6
     return rows
 
 
+def contamination_by_side(df, test_idx, train_idx, keep):
+    """Tỉ lệ nhiễm theo định nghĩa: giống ở một trong hai phía, từng phía, hoặc CẢ HAI phía với cùng một câu train."""
+    S = []
+    for c in ("text_ede", "text_vi"):
+        M = lk.shingle_matrix(df[c].tolist())
+        S.append(lk.cross_similarity(M[test_idx], M[train_idx], min(TAUS)))
+    rows = []
+    for tau in TAUS:
+        e, v = (lk.threshold(x, tau) for x in S)
+        hit = {"ede": lk.degrees(e) > 0, "vi": lk.degrees(v) > 0, "both_same_row": lk.degrees(e.multiply(v).tocsr()) > 0}
+        hit["either"] = hit["ede"] | hit["vi"]
+        rows.append({"tau": tau, "all": {k: round(float(x.mean()), 4) for k, x in hit.items()},
+                     "long_enough": {k: round(float(x[keep].mean()), 4) for k, x in hit.items()}})
+    return {"n_test": len(test_idx), "n_long_enough": int(keep.sum()), "by_tau": rows}
+
+
 def _hyps(job):
     direction, system, train, test = job
     s, t = COLS[direction]
@@ -126,6 +142,8 @@ def audit_nirvlab(a):
         "contamination_by_stratum": {k: {"n": int((st == k).sum()), "exact": round(float(exact[st == k].mean()), 3),
                                          "tau_0.5": round(float(hit[st == k].mean()), 3)} for k in np.unique(st)},
     }
+
+    rep["contamination_by_side"] = contamination_by_side(df, test_idx, np.flatnonzero(is_train), n_words[test_idx] >= a.min_words)
 
     label, comp = lk.clean_split(H, df.stratum.to_numpy(), n_words >= a.min_words, a.n_test, a.n_dev, seed=a.seed)
     cl_test = np.flatnonzero(label == "test")

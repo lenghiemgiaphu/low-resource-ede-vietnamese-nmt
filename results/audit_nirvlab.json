@@ -105,6 +105,102 @@
       "tau_0.5": 0.929
     }
   },
+  "contamination_by_side": {
+    "n_test": 1000,
+    "n_long_enough": 636,
+    "by_tau": [
+      {
+        "tau": 1.0,
+        "all": {
+          "ede": 0.094,
+          "vi": 0.08,
+          "both_same_row": 0.0,
+          "either": 0.14
+        },
+        "long_enough": {
+          "ede": 0.0031,
+          "vi": 0.0031,
+          "both_same_row": 0.0,
+          "either": 0.0063
+        }
+      },
+      {
+        "tau": 0.9,
+        "all": {
+          "ede": 0.096,
+          "vi": 0.08,
+          "both_same_row": 0.001,
+          "either": 0.141
+        },
+        "long_enough": {
+          "ede": 0.0063,
+          "vi": 0.0031,
+          "both_same_row": 0.0016,
+          "either": 0.0079
+        }
+      },
+      {
+        "tau": 0.8,
+        "all": {
+          "ede": 0.109,
+          "vi": 0.098,
+          "both_same_row": 0.011,
+          "either": 0.162
+        },
+        "long_enough": {
+          "ede": 0.0252,
+          "vi": 0.0252,
+          "both_same_row": 0.0157,
+          "either": 0.0346
+        }
+      },
+      {
+        "tau": 0.7,
+        "all": {
+          "ede": 0.156,
+          "vi": 0.142,
+          "both_same_row": 0.043,
+          "either": 0.219
+        },
+        "long_enough": {
+          "ede": 0.0849,
+          "vi": 0.0849,
+          "both_same_row": 0.0597,
+          "either": 0.1069
+        }
+      },
+      {
+        "tau": 0.6,
+        "all": {
+          "ede": 0.213,
+          "vi": 0.197,
+          "both_same_row": 0.086,
+          "either": 0.284
+        },
+        "long_enough": {
+          "ede": 0.1509,
+          "vi": 0.1509,
+          "both_same_row": 0.1164,
+          "either": 0.1792
+        }
+      },
+      {
+        "tau": 0.5,
+        "all": {
+          "ede": 0.316,
+          "vi": 0.288,
+          "both_same_row": 0.163,
+          "either": 0.387
+        },
+        "long_enough": {
+          "ede": 0.2311,
+          "vi": 0.2233,
+          "both_same_row": 0.2013,
+          "either": 0.2531
+        }
+      }
+    ]
+  },
   "clean_split": {
     "tau": 0.5,
     "seed": 0,
